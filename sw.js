@@ -1,7 +1,7 @@
 // Offline-Speicher für Mic Check!  – bei jeder neuen Version die Nummer erhöhen
-const CACHE = 'mic-check-v4';
+const CACHE = 'mic-check-v6';
 const FILES = [
-  './', 'index.html', 'manifest.webmanifest',
+  './', 'index.html', 'manifest.webmanifest', 'words.csv',
   'fonts/figtree-latin-wght-normal.woff2', 'fonts/nunito-sans-latin-wght-normal.woff2',
   'img/hand-pink.webp', 'img/stars-a.webp', 'img/stars-b.webp',
   'img/apple-touch-icon.png', 'img/icon-192.png', 'img/icon-512.png', 'img/icon-maskable-512.png'

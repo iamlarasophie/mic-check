@@ -91,10 +91,12 @@ body{padding-bottom:16px}
 .mid{flex:1;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;padding:30px 0}
 .word{font-family:"Klik","Head",system-ui,sans-serif;font-weight:700;letter-spacing:-.02em;line-height:1.05;white-space:nowrap}
 .meta{color:var(--mute);font-size:16px;margin-top:14px}
+.skip{position:fixed;z-index:6;right:max(16px,env(safe-area-inset-right));width:max-content;bottom:calc(28px + env(safe-area-inset-bottom));min-height:44px;padding:8px 22px;font-size:15px;background:var(--soft);color:var(--ink)}
 .flipbox{transform:rotate(180deg)}
 #wordBox.full{position:fixed;inset:0;z-index:2;background:var(--bg);display:grid;grid-template-rows:minmax(0,1fr) auto minmax(0,1fr);align-items:center;justify-items:center;padding:0 max(20px,env(safe-area-inset-right)) calc(16px + env(safe-area-inset-bottom)) max(20px,env(safe-area-inset-left))}
 #wordBox.full>*{width:min(100%,720px)}
 #wordBox.full .divider{margin:0}
+#wordBox.full>#timerBox{width:auto;justify-self:stretch}
 #wordBox.full.single{grid-template-rows:minmax(0,1fr)}
 .divider{height:1px;background:var(--soft2);margin:34px 0}
 .timer{position:fixed;left:0;right:0;bottom:0;height:calc(16px + env(safe-area-inset-bottom));background:var(--soft);z-index:5}
@@ -123,6 +125,7 @@ body{padding-bottom:16px}
     </div>
   </div>
 
+  <button id="skip" class="skip hide">Weiter &rarr;</button>
   <div class="bottom">
     <div id="bReady"><button id="nextBtn" class="primary">Nächstes Wort</button></div>
     <div id="bWho" class="hide">
@@ -178,8 +181,24 @@ en: {
 3:"Yellow,Submarine,Bicycle,Umbrella,Firework,Rocket,Piano,Cowboy,Butterfly,Tiger,Monday,Friday,Banana,Lemon,Watermelon,Taxi,Airplane,Telephone,Thriller,Hotel,Jungle,Snowman,Coconut,Waterloo"
 }};
 
-const ALL=[];
+/* Reserve-Liste, falls words.csv nicht geladen werden kann */
+let ALL=[];
 for(const l of ["de","en"])for(const p of [1,2,3])W[l][p].split(",").forEach(w=>ALL.push({w,p,l}));
+/* Große Liste aus words.csv: Spalten wort;sprache;punkte */
+async function loadWords(){
+  try{
+    const r=await fetch("words.csv",{cache:"no-cache"});if(!r.ok)return;
+    const list=[],seen=new Set();
+    for(const line of (await r.text()).split(/\r?\n/)){
+      const [w,l,p]=line.split(/[;,\t]/).map(x=>(x||"").trim());
+      const lang=(l||"").toLowerCase(),pts=parseInt(p,10);
+      if(!w||!["de","en"].includes(lang)||![1,2,3].includes(pts))continue;
+      const k=lang+"|"+w.toLowerCase();if(seen.has(k))continue;seen.add(k);
+      list.push({w,p:pts,l:lang});
+    }
+    if(list.length>=20)ALL=list;
+  }catch(e){}
+}
 
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -188,8 +207,8 @@ let S,tick=null,toastT;
 const fresh=()=>({screen:"setup",names:["",""],lang:"mix",goal:0,mirror:0,deck:[],i:0,score:[],hist:[],phase:"ready",endAt:0});
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
-const buildDeck=()=>shuffle(ALL.map((c,k)=>k).filter(k=>S.lang==="mix"||ALL[k].l===S.lang));
-const cur=()=>ALL[S.deck[S.i]];
+const buildDeck=()=>shuffle(ALL.filter(c=>S.lang==="mix"||c.l===S.lang).map(c=>({w:c.w,p:c.p,l:c.l})));
+const cur=()=>S.deck[S.i];
 function toast(t,undo){const e=$("toast");$("toastTxt").textContent=t;$("undo").classList.toggle("hide",!undo);e.style.justifyContent=undo?"space-between":"center";e.classList.add("show");clearTimeout(toastT);toastT=setTimeout(()=>e.classList.remove("show"),undo?4000:1400)}
 
 /* Setup */
@@ -221,7 +240,8 @@ $("resumeBtn").onclick=()=>{S.paused=false;S.screen="game";show()};
 function fitWord(){
   const el=$("word"),box=el.parentElement;if(!el.textContent||!box.clientWidth)return;
   let f=Math.min(innerWidth>=700?150:96,box.clientWidth/3.2);el.style.fontSize=f+"px";
-  while(f>18&&el.scrollWidth>box.clientWidth){f-=2;el.style.fontSize=f+"px"}
+  const maxH=S.phase==="word"?innerHeight*(S.mirror?0.22:0.4):innerHeight*0.22;
+  while(f>18&&(el.scrollWidth>box.clientWidth||el.offsetHeight>maxH)){f-=2;el.style.fontSize=f+"px"}
   $("word2").style.fontSize=el.style.fontSize;
 }
 function phase(ph){
@@ -234,6 +254,7 @@ function phase(ph){
   $("flipBox").classList.toggle("hide",!dbl);$("flipLine").classList.toggle("hide",!dbl);
   $("wordBox").classList.toggle("single",ph==="word"&&!dbl);
   $("wordBox").classList.toggle("full",ph==="word");
+  $("skip").classList.toggle("hide",ph!=="word");
   $("bReady").classList.toggle("hide",ph!=="ready");
   $("bWho").classList.toggle("hide",ph!=="who");
   if(ph!=="ready"&&c){
@@ -271,9 +292,10 @@ function next(p){
 $("nextBtn").onclick=showWord;
 $("who").addEventListener("click",e=>{const b=e.target.closest("button");if(b)next(+b.dataset.p)});
 $("nobody").onclick=()=>next(-1);
+$("skip").onclick=toWho;
 $("undo").onclick=()=>{const h=S.hist.pop();$("toast").classList.remove("show");if(!h)return;if(h.p>=0)S.score[h.p]-=h.v;S.i=h.i;if(S.screen!=="game"){S.screen="game";show()}drawScore();toWho()};
 $("end").onclick=()=>{const b=$("end");if(b.dataset.sure){finish();return}b.dataset.sure=1;b.textContent="Wirklich?";setTimeout(()=>{delete b.dataset.sure;b.textContent="Beenden"},3000)};
-addEventListener("resize",fitWord);
+addEventListener("resize",fitWord);addEventListener("orientationchange",()=>setTimeout(fitWord,250));
 
 /* Ende */
 function finish(){clearInterval(tick);$("toast").classList.remove("show");S.screen="over";show()}
@@ -305,6 +327,7 @@ function boot(data){
   if(!saved){try{saved=JSON.parse(localStorage.getItem(KEY)||"null")}catch(e){}}
   if(saved&&Array.isArray(saved.names))Object.assign(S,saved);
   if(!S.names.length)S.names=["",""];
+  if(S.deck.length&&typeof S.deck[0]!=="object"){S.deck=[];S.score=[];S.hist=[];S.screen="setup";S.paused=false}
   if(!data&&S.screen==="game"){S.paused=true;S.screen="setup"}
   show();
 }
@@ -316,7 +339,7 @@ addEventListener("click",keepAwake);
 /* Offline-Speicher (nur auf der eigenen Webseite, nicht in der Vorschau) */
 try{if("serviceWorker" in navigator&&window.top===window&&location.protocol==="https:")navigator.serviceWorker.register("sw.js")}catch(e){}
 window.claude?.hot?.snapshot?.(()=>S);
-window.claude?.hot?.ready?window.claude.hot.ready(d=>boot(d&&d.names?d:null)):boot(window.claude?.hot?.data?.names?window.claude.hot.data:null);
+loadWords().then(()=>{window.claude?.hot?.ready?window.claude.hot.ready(d=>boot(d&&d.names?d:null)):boot(window.claude?.hot?.data?.names?window.claude.hot.data:null)});
 }
 </script>
 </body>
