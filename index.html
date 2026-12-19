@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Mic Check!">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#fffaf1">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="icon" type="image/png" href="img/icon-192.png">
+<title>Mic Check!</title>
+<meta name="claude:search" content="Mic Check! ist ein schlichtes Partyspiel für Handy und iPad: Ein Wort erscheint groß auf dem Bildschirm, und wer zuerst einen Song mit diesem Wort singt, bekommt die Punkte. Bis zu zehn Spieler oder Teams, deutsche, englische oder gemischte Wörter, 15-Sekunden-Timer. Schlicht in Creme, Pink und Dunkelblau, mit einer Halbton-Hand am Mikrofon und goldenen Sternen.">
+<style>
+@font-face{font-family:"Head";src:url(fonts/figtree-latin-wght-normal.woff2) format("woff2");font-weight:300 900;font-display:swap}
+@font-face{font-family:"Nunito Sans";src:url(fonts/nunito-sans-latin-wght-normal.woff2) format("woff2");font-weight:200 1000;font-display:swap}
+:root{color-scheme:light dark;--pink:#ff66c4;--navy:#0c0059;--cream:#fffaf1;--bg:light-dark(#fffaf1,#0c0059);--ink:light-dark(#0c0059,#fffaf1);--soft:light-dark(#f6eee0,#1a0d75);--soft2:light-dark(#ece1cd,#26188a);--mute:light-dark(#6f63b8,#d6cfff);--acc:#ff66c4}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);touch-action:manipulation;-webkit-tap-highlight-color:transparent;-webkit-text-size-adjust:100%;font:17px/1.5 "Nunito Sans",system-ui,sans-serif;overflow-x:clip}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;border:0;border-radius:999px;min-height:52px;padding:12px 18px;font-weight:600;background:var(--soft)}
+button:active{background:var(--soft2)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.primary{background:var(--ink);color:var(--bg);width:100%;min-height:60px;font-size:19px}
+.primary:active{opacity:.85;background:var(--ink)}
+.link{background:none;min-height:44px;padding:8px 4px;color:var(--mute);font-weight:400;font-size:15px}
+.hide{display:none!important}
+main{max-width:560px;margin:auto;padding:max(20px,env(safe-area-inset-top)) max(20px,env(safe-area-inset-right)) max(40px,calc(env(safe-area-inset-bottom) + 24px)) max(20px,env(safe-area-inset-left));min-height:100vh;min-height:100dvh;display:flex;flex-direction:column}
+h1{font-family:"Klik","Head",system-ui,sans-serif;font-size:20px;font-weight:700;margin:0;color:var(--ink)}
+@media(min-width:700px){main{max-width:720px}}
+h2{font-family:"Klik","Head",system-ui,sans-serif;font-size:34px;font-weight:700;letter-spacing:-.01em;line-height:1.1;margin:0 0 16px}
+.label{font-size:14px;font-weight:600;color:var(--mute);margin:26px 0 8px}
+body{transition:background .3s}
+.stars{position:fixed;inset:0;background:url(img/stars-b.webp) left -70px top 170px/min(42vw,230px) auto no-repeat,url(img/stars-a.webp) right -40px bottom -40px/min(52vw,290px) auto no-repeat;pointer-events:none;opacity:0;transition:opacity .3s;z-index:0}
+body.starry .stars{opacity:1}
+main{position:relative;z-index:1}
+body{padding-bottom:16px}
+.hand{width:min(72vw,320px);max-height:46vh;object-fit:contain;position:relative}
+.logo{position:relative;text-align:center;margin:6px auto 4px;width:min(100%,360px)}
+.logo .sl,.logo .sr{position:absolute;pointer-events:none}
+.logo .sl{left:0;top:-6%;width:44%}.logo .sr{right:-2%;bottom:-8%;width:50%}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="stars" aria-hidden="true"></div>
+<main>
+
+<header style="display:flex;justify-content:space-between;align-items:center;min-height:44px">
+  <h1 id="title">Mic Check!</h1>
+  <button id="end" class="link hide">Beenden</button>
+</header>
+
+<!-- SETUP -->
+<style>
+.names{display:grid;gap:8px}
+.nrow{display:flex;gap:8px}
+.nrow input{flex:1;font-size:17px;padding:12px 20px;border-radius:999px;border:0;background:var(--soft);min-height:52px}
+.nrow button{min-width:52px;padding:0;font-size:22px;color:var(--mute);background:none}
+.seg{display:flex;gap:6px;flex-wrap:wrap}
+.seg button{flex:1 1 0;min-width:90px;font-size:16px}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+#err{color:var(--acc);font-size:15px;min-height:1.5em;margin:16px 0 8px}
+</style>
+<section id="setup" style="flex:1;display:flex;flex-direction:column">
+  <div class="logo"><img class="sl" src="img/stars-b.webp" alt=""><img class="hand" src="img/hand-pink.webp" alt="Hand hält ein Mikrofon" style="width:min(52vw,220px)"><img class="sr" src="img/stars-a.webp" alt=""></div>
+  <h2 style="margin-top:10px">Neues Spiel</h2>
+  <button id="resumeBtn" class="hide" style="margin-bottom:10px;width:100%">Laufendes Spiel fortsetzen</button>
+  <div id="names" class="names"></div>
+  <button id="addName" class="link" style="align-self:flex-start">+ Spieler oder Teams hinzufügen</button>
+  <p class="label">Sprache</p>
+  <div class="seg" id="langSeg"><button data-v="de">Deutsch</button><button data-v="en">Englisch</button><button data-v="mix">Gemischt</button></div>
+  <p class="label">Spielende</p>
+  <div class="seg" id="endSeg"><button data-v="0">Offen</button><button data-v="10">10 Pkt.</button><button data-v="20">20 Pkt.</button><button data-v="30">30 Pkt.</button></div>
+  <p id="err" role="alert"></p>
+  <button id="start" class="primary" style="margin-top:auto">Starten</button>
+</section>
+
+<!-- SPIEL -->
+<style>
+#game{flex:1;display:flex;flex-direction:column;-webkit-user-select:none;user-select:none}
+.score{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:15px;color:var(--mute);margin:6px 0 0}
+.score b{color:var(--ink);font-weight:800}
+.mid{flex:1;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;padding:30px 0}
+.word{font-family:"Klik","Head",system-ui,sans-serif;font-weight:700;letter-spacing:-.02em;line-height:1.05;white-space:nowrap}
+.meta{color:var(--mute);font-size:16px;margin-top:14px}
+.flipbox{transform:rotate(180deg)}
+.divider{height:1px;background:var(--soft2);margin:34px 0}
+.timer{position:fixed;left:0;right:0;bottom:0;height:calc(16px + env(safe-area-inset-bottom));background:var(--soft);z-index:5}
+.timer i{display:block;height:100%;background:var(--pink);transition:width .25s linear}
+.who{display:grid;gap:8px;grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
+.who button{background:var(--pink);color:#0c0059}.who button:active{background:#ff8fd4}
+.ask{font-family:"Klik","Head",system-ui,sans-serif;font-size:26px;font-weight:700;margin:0 0 12px}
+.bottom{display:grid;gap:8px}
+.undo{justify-self:center}
+.toast{position:fixed;left:16px;right:16px;top:max(14px,env(safe-area-inset-top));z-index:20;margin:auto;max-width:528px;background:var(--ink);color:var(--bg);font-weight:600;border-radius:999px;opacity:0;transition:opacity .2s;pointer-events:none;white-space:nowrap;justify-content:space-between;min-height:52px}
+.toast{display:flex;align-items:center;gap:6px;padding:4px 6px 4px 22px}#toastTxt{overflow:hidden;text-overflow:ellipsis}.toast.show{opacity:1;pointer-events:auto}
+.tundo{background:none;color:var(--pink);min-height:40px;padding:6px 12px;font-weight:700}
+</style>
+<section id="game" class="hide">
+  <div id="score" class="score"></div>
+
+  <div class="mid" id="mid">
+    <div id="ready">
+      <img class="hand" src="img/hand-pink.webp" alt="">
+    </div>
+    <div id="wordBox" class="hide" style="width:100%">
+      <div id="flipBox" class="flipbox"><div id="word2" class="word"></div><div id="meta2" class="meta"></div></div>
+      <div id="flipLine" class="divider"></div>
+      <div id="word" class="word"></div>
+      <div id="meta" class="meta"></div>
+      <div id="timerBox" class="timer"><i id="tfill"></i></div>
+    </div>
+  </div>
+
+  <div class="bottom">
+    <div id="bReady"><button id="nextBtn" class="primary">Nächstes Wort</button></div>
+    <div id="bWho" class="hide">
+      <p class="ask">Wer hat's erraten?</p>
+      <div id="who" class="who"></div>
+      <button id="nobody" style="width:100%;margin-top:8px;background:none;border:2px solid var(--ink)">Niemand</button>
+    </div>
+  </div>
+</section>
+
+<!-- ENDE -->
+<style>
+#over{flex:1;display:flex;flex-direction:column}
+.ohead{display:grid;grid-template-columns:70px 1fr 70px;align-items:center;gap:8px;margin:14px 0 22px;text-align:center}
+.ohead img{width:70px}.ohead h2{margin:0;font-size:30px}
+.podium{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;align-items:end;margin-bottom:22px}
+.pod{text-align:center}
+.pod .pn{font-weight:700;font-size:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-bottom:4px}
+.pod .pb{border-radius:18px 18px 6px 6px;background:var(--pink);color:#0c0059;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;padding-top:10px}
+.pod .pr{font-family:"Klik","Head",system-ui,sans-serif;font-weight:700;font-size:30px;line-height:1}
+.pod .pp{font-size:14px;font-weight:600}
+.pod.p1 .pb{height:150px}.pod.p2 .pb{height:110px}.pod.p3 .pb{height:80px}
+.rank{list-style:none;padding:0;margin:0 0 24px}
+.rank li{display:flex;justify-content:space-between;padding:14px 0;border-bottom:1px solid var(--soft2);font-size:19px}
+.rank span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+</style>
+<section id="over" class="hide">
+  <div class="ohead"><img src="img/stars-b.webp" alt=""><h2 id="winTitle"></h2><img src="img/stars-a.webp" alt=""></div>
+  <div id="podium" class="podium"></div>
+  <ol id="rank" class="rank"></ol>
+  <div style="margin-top:auto;display:grid;gap:8px">
+    <button id="again" class="primary">Nochmal</button>
+    <button id="toSetup">Spieler ändern</button>
+  </div>
+</section>
+
+</main>
+<div id="toast" class="toast" role="status"><span id="toastTxt"></span><button id="undo" class="tundo">Rückgängig</button></div>
+
+<script>
+{
+// Jede Stufe: Wörter, die in bekannten Liedern vorkommen (Pop, Schlager, Kinder- & Volkslieder). Jugendfrei.
+// 1 = kommt in sehr vielen Songs vor, 2 = mittel, 3 = gibt's in einigen bekannten Songs, muss man aber suchen
+const W = {
+de: {
+1:"Liebe,Herz,Nacht,Sonne,Himmel,Tanzen,Sommer,Mond,Sterne,Regen,Feuer,Traum,Zeit,Leben,Welt,Augen,Freiheit,Glück,Meer,Licht,Wind,Morgen,Wasser,Heute,Freund,Hand,Zuhause,Kinder,Mädchen,Sehnsucht,Tag,Allein,Immer,Gestern",
+2:"Engel,Flugzeug,Straße,Telefon,Insel,Winter,Paradies,Party,Zug,Geld,Schnee,Kuss,Rose,König,Blumen,Brücke,Spiegel,Wolken,Berge,Stimme,Strand,Auto,Gold,Musik,Fenster,Regenbogen,Hafen,Seele,Wunder,Schiff,Fliegen,Weihnachten,Geburtstag,Mama,Berlin,Hamburg",
+3:"Luftballons,Biene,Tannenbaum,Vögel,Fuchs,Krokodil,Atemlos,Kokosnuss,Entchen,Sandmännchen,Leuchtturm,Seemann,Kuckuck,Laterne,Glöckchen,Schneeflöckchen,Hut,Flieger,Mallorca,Karussell,Eisenbahn,Polizei,Kuchen,Bananen"
+},
+en: {
+1:"Love,Heart,Night,Baby,Dance,Sun,Sky,Fire,Dream,Time,Home,Girl,Light,Rain,Star,World,Eyes,Forever,Tonight,Summer,Run,Alone,Kiss,Crazy,Music,Life,Friend,Hold,Never,Feel",
+2:"Angel,Ocean,Party,River,Diamond,Road,Gold,Moon,Ghost,Phone,Radio,Window,Rose,King,Queen,Paradise,Highway,Thunder,Mirror,Superstar,California,Sugar,Wings,City,Train,Winter,Mountain,Rainbow,Island,Wild,Christmas,Birthday,Hero,Lonely,Champion",
+3:"Yellow,Submarine,Bicycle,Umbrella,Firework,Rocket,Piano,Cowboy,Butterfly,Tiger,Monday,Friday,Banana,Lemon,Watermelon,Taxi,Airplane,Telephone,Thriller,Hotel,Jungle,Snowman,Coconut,Waterloo"
+}};
+
+const ALL=[];
+for(const l of ["de","en"])for(const p of [1,2,3])W[l][p].split(",").forEach(w=>ALL.push({w,p,l}));
+
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const KEY="songwort-v1",SECS=15;
+let S,tick=null,toastT;
+const fresh=()=>({screen:"setup",names:["",""],lang:"mix",goal:0,deck:[],i:0,score:[],hist:[],phase:"ready",endAt:0});
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+const buildDeck=()=>shuffle(ALL.map((c,k)=>k).filter(k=>S.lang==="mix"||ALL[k].l===S.lang));
+const cur=()=>ALL[S.deck[S.i]];
+function toast(t,undo){const e=$("toast");$("toastTxt").textContent=t;$("undo").classList.toggle("hide",!undo);e.style.justifyContent=undo?"space-between":"center";e.classList.add("show");clearTimeout(toastT);toastT=setTimeout(()=>e.classList.remove("show"),undo?4000:1400)}
+
+/* Setup */
+function drawNames(){
+  $("names").innerHTML=S.names.map((n,i)=>`<div class="nrow"><input id="n${i}" data-i="${i}" maxlength="24" placeholder="Name ${i+1}" value="${esc(n)}" autocomplete="off"></div>`).join("");
+  $("addName").classList.toggle("hide",S.names.length>=10);
+}
+const drawSeg=(id,v)=>$(id).querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.v===String(v)));
+function drawSetup(){drawNames();drawSeg("langSeg",S.lang);drawSeg("endSeg",S.goal);$("resumeBtn").classList.toggle("hide",!S.paused)}
+$("names").addEventListener("input",e=>{if(e.target.dataset.i!=null){S.names[+e.target.dataset.i]=e.target.value;save()}});
+$("names").addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.dataset.i!=null){const n=$("n"+(+e.target.dataset.i+1));if(n)n.focus();else add()}});
+$("names").addEventListener("click",e=>{const d=e.target.dataset.del;if(d!=null){S.names.splice(+d,1);drawNames();save()}});
+function add(){if(S.names.length<10){S.names.push("");drawNames();$("n"+(S.names.length-1)).focus();save()}}
+$("addName").onclick=add;
+for(const [id,k] of [["langSeg","lang"],["endSeg","goal"]])
+  $(id).addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;S[k]=k==="goal"?+b.dataset.v:b.dataset.v;drawSeg(id,S[k]);save()});
+function startGame(){
+  const p=S.names.map(n=>n.trim()).filter(Boolean);
+  if(p.length<2){$("err").textContent="Mindestens zwei Namen eintragen.";return}
+  if(new Set(p.map(x=>x.toLowerCase())).size!==p.length){$("err").textContent="Zwei Namen sind gleich.";return}
+  $("err").textContent="";
+  Object.assign(S,{names:p,score:p.map(()=>0),hist:[],deck:buildDeck(),i:0,paused:false,phase:"ready",screen:"game"});
+  show();
+}
+$("start").onclick=startGame;
+$("resumeBtn").onclick=()=>{S.paused=false;S.screen="game";show()};
+
+/* Spiel */
+function fitWord(){
+  const el=$("word"),box=$("mid");if(!el.textContent)return;
+  let f=Math.min(innerWidth>=700?150:96,box.clientWidth/3.2);el.style.fontSize=f+"px";
+  while(f>18&&el.scrollWidth>box.clientWidth){f-=2;el.style.fontSize=f+"px"}
+  $("word2").style.fontSize=el.style.fontSize;
+}
+function phase(ph){
+  S.phase=ph;
+  const c=cur();
+  $("ready").classList.toggle("hide",ph!=="ready");
+  $("wordBox").classList.toggle("hide",ph==="ready");
+  $("timerBox").classList.toggle("hide",ph!=="word");
+  $("flipBox").classList.toggle("hide",ph!=="word");$("flipLine").classList.toggle("hide",ph!=="word");
+  $("bReady").classList.toggle("hide",ph!=="ready");
+  $("bWho").classList.toggle("hide",ph!=="who");
+  if(ph!=="ready"&&c){
+    $("word").textContent=c.w;$("word2").textContent=c.w;
+    $("meta").textContent=$("meta2").textContent=`${c.p} ${c.p===1?"Punkt":"Punkte"}`;
+    fitWord();
+  }
+  document.body.classList.toggle("starry",ph==="ready");$("end").classList.toggle("hide",ph!=="ready");$("title").style.visibility=ph==="word"?"hidden":"visible";$("score").style.visibility=ph==="ready"?"visible":"hidden";
+}
+function runTimer(){
+  clearInterval(tick);
+  const upd=()=>{const ms=Math.max(0,S.endAt-Date.now());$("tfill").style.width=(ms/(SECS*1000)*100)+"%";if(ms<=0){clearInterval(tick);toWho()}};
+  upd();tick=setInterval(upd,250);
+}
+function ensureCard(){if(S.i>=S.deck.length){toast("Alle Wörter gespielt");finish();return false}return true}
+function showWord(){if(!ensureCard())return;S.endAt=Date.now()+SECS*1000;phase("word");runTimer();save()}
+function toWho(){clearInterval(tick);phase("who");save()}
+function drawScore(){$("score").innerHTML=S.names.map((n,i)=>`<span>${esc(n)} <b>${S.score[i]}</b></span>`).join("")}
+function drawGame(){
+  drawScore();
+  $("who").innerHTML=S.names.map((n,i)=>`<button data-p="${i}" style="width:100%">${esc(n)}</button>`).join("");
+  if(!ensureCard())return;
+  if(S.phase==="word"&&S.endAt>Date.now()){phase("word");runTimer()}
+  else if(S.phase!=="ready")toWho();
+  else phase("ready");
+}
+function next(p){
+  const v=cur().p;
+  S.hist.push({i:S.i,p,v});
+  toast(p>=0?`+${v} ${S.names[p]}`:"Niemand",true);if(p>=0)S.score[p]+=v;
+  S.i++;
+  if(S.goal&&p>=0&&S.score[p]>=S.goal){save();finish();return}
+  drawScore();phase("ready");save();
+}
+$("nextBtn").onclick=showWord;
+$("who").addEventListener("click",e=>{const b=e.target.closest("button");if(b)next(+b.dataset.p)});
+$("nobody").onclick=()=>next(-1);
+$("undo").onclick=()=>{const h=S.hist.pop();$("toast").classList.remove("show");if(!h)return;if(h.p>=0)S.score[h.p]-=h.v;S.i=h.i;if(S.screen!=="game"){S.screen="game";show()}drawScore();toWho()};
+$("end").onclick=()=>{const b=$("end");if(b.dataset.sure){finish();return}b.dataset.sure=1;b.textContent="Wirklich?";setTimeout(()=>{delete b.dataset.sure;b.textContent="Beenden"},3000)};
+addEventListener("resize",fitWord);
+
+/* Ende */
+function finish(){clearInterval(tick);$("toast").classList.remove("show");S.screen="over";show()}
+function drawOver(){
+  const r=S.names.map((n,i)=>({n,s:S.score[i]})).sort((a,b)=>b.s-a.s);
+  const top=r[0].s,win=r.filter(x=>x.s===top);
+  $("winTitle").textContent=top===0?"Keine Punkte":win.length>1?"Gleichstand":`${win[0].n} gewinnt`;
+  r.forEach(x=>x.rk=1+r.filter(y=>y.s>x.s).length);
+  const top3=r.slice(0,3),order=[1,0,2].filter(k=>top3[k]);
+  $("podium").style.gridTemplateColumns=`repeat(${order.length},minmax(0,1fr))`;
+  $("podium").innerHTML=order.map(k=>`<div class="pod p${k+1}"><div class="pn">${esc(top3[k].n)}</div><div class="pb"><span class="pr">${top3[k].rk}</span><span class="pp">${top3[k].s} ${top3[k].s===1?"Punkt":"Punkte"}</span></div></div>`).join("");
+  $("rank").innerHTML=r.slice(3).map(x=>`<li><span>${x.rk}. ${esc(x.n)}</span><span>${x.s}</span></li>`).join("");
+}
+$("again").onclick=()=>{S.screen="setup";startGame()};
+$("toSetup").onclick=()=>{Object.assign(S,{screen:"setup",deck:[],score:[],hist:[]});show()};
+
+function show(){
+  for(const s of ["setup","game","over"])$(s).classList.toggle("hide",S.screen!==s);
+  document.body.classList.remove("starry");$("title").style.visibility="visible";
+  $("end").classList.toggle("hide",S.screen!=="game");
+  if(S.screen==="setup")drawSetup();
+  if(S.screen==="game")drawGame();
+  if(S.screen==="over")drawOver();
+  save();window.scrollTo(0,0);
+}
+function boot(data){
+  S=fresh();
+  let saved=data&&data.names?data:null;
+  if(!saved){try{saved=JSON.parse(localStorage.getItem(KEY)||"null")}catch(e){}}
+  if(saved&&Array.isArray(saved.names))Object.assign(S,saved);
+  if(!S.names.length)S.names=["",""];
+  if(!data&&S.screen==="game"){S.paused=true;S.screen="setup"}
+  show();
+}
+/* Bildschirm nicht abdunkeln, solange gespielt wird */
+let lock=null;
+async function keepAwake(){try{if(S.screen==="game"&&navigator.wakeLock&&!lock){lock=await navigator.wakeLock.request("screen");lock.addEventListener("release",()=>lock=null)}}catch(e){}}
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")keepAwake()});
+addEventListener("click",keepAwake);
+/* Offline-Speicher (nur auf der eigenen Webseite, nicht in der Vorschau) */
+try{if("serviceWorker" in navigator&&window.top===window&&location.protocol==="https:")navigator.serviceWorker.register("sw.js")}catch(e){}
+window.claude?.hot?.snapshot?.(()=>S);
+window.claude?.hot?.ready?window.claude.hot.ready(d=>boot(d&&d.names?d:null)):boot(window.claude?.hot?.data?.names?window.claude.hot.data:null);
+}
+</script>
+</body>
+</html>
